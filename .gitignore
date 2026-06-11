@@ -1,0 +1,25 @@
+# Dependencias
+node_modules/
+
+# Expo
+app/.expo/
+app/dist/
+app/web-build/
+
+# Credenciales — NUNCA subir al repo
+.env
+.env.*
+!.env.example
+
+# Builds nativos
+app/ios/
+app/android/
+
+# Logs y SO
+npm-debug.log*
+*.log
+.DS_Store
+Thumbs.db
+
+# Tests
+coverage/
