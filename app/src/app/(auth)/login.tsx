@@ -1,32 +1,41 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  StyleSheet,
-  useColorScheme,
-  SafeAreaView,
-  ScrollView,
-  Pressable,
-} from 'react-native';
-import { router } from 'expo-router';
+import { View, Text, TextInput, StyleSheet, ScrollView } from 'react-native';
+import { useAuth } from '@/features/auth/use-auth';
 import { BigButton } from '@/components/big-button';
-import { Colors, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const colors = Colors[scheme];
+  const [correo, setCorreo] = useState('');
+  const [contrasena, setContrasena] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(false);
 
-  const handleLogin = () => {
-    // Por ahora, saltamos directamente al main sin validar
-    // La autenticación real se conecta en la Sesión 2
-    router.replace('/(main)');
+  const { iniciarSesion } = useAuth();
+
+  const handleLogin = async () => {
+    // Validar que los campos no estén vacíos
+    if (!correo.trim() || !contrasena.trim()) {
+      setError('Escribe tu correo y contraseña.');
+      return;
+    }
+
+    // Limpiar error anterior
+    setError(null);
+    setCargando(true);
+
+    try {
+      const { error: errorAuth } = await iniciarSesion(correo, contrasena);
+      if (errorAuth) {
+        setError(errorAuth);
+      }
+      // Si no hay error, el router automático redirige gracias a Stack.Protected
+    } finally {
+      setCargando(false);
+    }
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: '#0D2C54' }]}>
+    <View style={[styles.container, { backgroundColor: '#0D2C54' }]}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -50,8 +59,8 @@ export default function LoginScreen() {
             style={[styles.input, { backgroundColor: '#16273B', color: '#FFFFFF' }]}
             placeholder="Correo electrónico"
             placeholderTextColor="#9FB0C3"
-            value={email}
-            onChangeText={setEmail}
+            value={correo}
+            onChangeText={setCorreo}
             autoCapitalize="none"
             keyboardType="email-address"
           />
@@ -63,22 +72,27 @@ export default function LoginScreen() {
             ]}
             placeholder="Contraseña"
             placeholderTextColor="#9FB0C3"
-            value={password}
-            onChangeText={setPassword}
+            value={contrasena}
+            onChangeText={setContrasena}
             secureTextEntry
             autoCapitalize="none"
           />
         </View>
 
         {/* Login Button */}
-        <BigButton title="Iniciar sesión" onPress={handleLogin} variant="primary" />
+        <BigButton
+          title="Iniciar sesión"
+          onPress={handleLogin}
+          variant="primary"
+          disabled={cargando}
+        />
 
-        {/* Auth disclaimer */}
-        <Text style={styles.disclaimer}>
-          La autenticación real se conecta en la Sesión 2.
-        </Text>
+        {/* Error message */}
+        {error && (
+          <Text style={styles.errorText}>{error}</Text>
+        )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -133,11 +147,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#FFFFFF',
   },
-  disclaimer: {
-    color: '#9FB0C3',
-    fontSize: 12,
+  errorText: {
+    color: '#FF8A80',
+    fontSize: 14,
     textAlign: 'center',
-    marginTop: Spacing.four,
-    marginBottom: Spacing.three,
+    marginTop: Spacing.three,
   },
 });

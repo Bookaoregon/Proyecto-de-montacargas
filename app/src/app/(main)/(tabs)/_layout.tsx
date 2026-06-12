@@ -1,10 +1,12 @@
 import { Tabs } from 'expo-router';
 import { useColorScheme } from 'react-native';
 import { Colors } from '@/constants/theme';
+import { useAuth } from '@/features/auth/use-auth';
 
 export default function TabsLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const colors = Colors[scheme];
+  const { esAdmin } = useAuth();
 
   return (
     <Tabs
@@ -48,13 +50,17 @@ export default function TabsLayout() {
           tabBarLabel: 'Bitácora',
         }}
       />
-      <Tabs.Screen
-        name="reportes"
-        options={{
-          title: 'Reportes',
-          tabBarLabel: 'Reportes',
-        }}
-      />
+      {/* Tabs.Protected: para el mecánico la pestaña no existe — ni en la
+          barra ni por deep-link (HU-02). El refuerzo real está en RLS. */}
+      <Tabs.Protected guard={esAdmin}>
+        <Tabs.Screen
+          name="reportes"
+          options={{
+            title: 'Reportes',
+            tabBarLabel: 'Reportes',
+          }}
+        />
+      </Tabs.Protected>
     </Tabs>
   );
 }
