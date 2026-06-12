@@ -22,7 +22,7 @@
 ## ⚠️ Pendientes que quedaron EN VUELO al cierre (revisar al inicio de S3)
 
 1. **Auditoría de seguridad: ENTREGADA tras el cierre y guardada en [docs/seguridad/auditoria-sesion-2.md](../seguridad/auditoria-sesion-2.md)** — 0 críticos, 1 ALTO (mecánico puede editar `valor`/`numero_serie` vía API), 2 medios, 3 bajos. AL INICIO DE LA SESIÓN 3: aplicar las 6 correcciones del documento (no hace falta re-auditar). Punto positivo confirmado: la escalada de rol es imposible.
-2. **manual-tecnico.md**: el documentador actualizó manual-usuario.md pero posiblemente no terminó el técnico — verificar y completar (decisiones: LargeSecureStore, Protected routes, testing-library v14 async).
+2. ~~manual-tecnico.md~~ **RESUELTO**: el documentador entregó ambos manuales (usuario y técnico) antes del corte; quedaron commiteados en `4ecb94f`. En S3 solo dar una leída rápida de control.
 
 ## Te toca a ti (para probar el login YA)
 
