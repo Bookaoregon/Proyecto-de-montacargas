@@ -34,6 +34,8 @@
    ```
 3. `cd app` → `npx expo start` → abre la app (navegador con `w` o teléfono): inicia sesión con tu usuario. Como admin verás la pestaña **Reportes**; el usuario mecánico NO la verá. Prueba también credenciales malas (mensaje en español) y "Cerrar sesión".
 
+3. **Teléfono de Eduardo sin conexión al servidor de desarrollo** (error "Failed to download remote update" en Expo Go): causa probable = firewall de Windows (red marcada "pública") o WiFi distinta/aislada. Workaround confirmado mientras tanto: `npx expo start --tunnel` (funciona hasta con datos móviles). **Resolver en S3: la cámara para las 8+ fotos exige probar en teléfono real.**
+
 ## Cómo retomar la Sesión 3 (Alta de montacargas con fotos)
 
 Prompt sugerido: «Lee docs/sesiones/resumen-sesion-2.md y comienza la Sesión 3». Primero se resuelven los 2 pendientes en vuelo, luego: wizard de alta (nº serie → mín. 8 fotos con cámara/galería + compresión → diagnóstico → confirmar) con TDD, subida a Supabase Storage (carpeta por uid, convención de la política de Storage).
