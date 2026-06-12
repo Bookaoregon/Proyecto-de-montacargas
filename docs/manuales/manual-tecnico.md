@@ -1,25 +1,25 @@
 # Manual Técnico — MontaStock
 
-> **Versión:** 1.0 (cierre de la Sesión 1) · **Fecha:** 2026-06-10
+> **Versión:** 1.1 (cierre de la Sesión 2) · **Fecha:** 2026-06-12
 > **Audiencia:** desarrolladores que se incorporen al proyecto.
 > Documento vivo: se actualiza al cierre de cada sesión. Ver [Historial de cambios](#9-historial-de-cambios).
 
 ---
 
-## 1. Resumen y estado actual (fin de la Sesión 1)
+## 1. Resumen y estado actual (fin de la Sesión 2)
 
 MontaStock es una app móvil (Expo + React Native + TypeScript) de inventario de montacargas con Supabase como backend (BaaS). La documentación de producto vive en `docs/` (roadmap, historias de usuario BDD, arquitectura C4 y modelo de datos) y el esquema SQL completo en `supabase/schema.sql`.
 
-**Lo que existe al cierre de la Sesión 1:**
+**Lo que existe al cierre de la Sesión 2:**
 
-- Proyecto Expo ejecutable con navegación completa (Expo Router) y tema de marca claro/oscuro.
-- Pantallas **placeholder**: login falso (entra con cualquier dato, `router.replace('/(main)')` sin validar), pestañas Inicio/Buscador/Bitácora/Reportes, y pantallas de entrada, salida y detalle con botones deshabilitados.
-- Componente compartido `BigButton` desarrollado con TDD (6 tests en `app/__tests__/big-button.test.tsx`).
-- Cliente Supabase configurado (`src/lib/supabase.ts`) con almacenamiento seguro de sesión, pero **sin proyecto Supabase real conectado todavía** (bloqueante de la Sesión 2: crear la cuenta).
-- Hooks de dominio preparados (`src/features/`) que ya consultan tablas/vistas del esquema, **aún no cableados a las pantallas** (Reportes usa datos demo en cero; el Buscador no ejecuta búsquedas).
-- Esquema SQL completo con 7 tablas, índices, triggers, RLS y una vista de resumen.
+- **Autenticación real contra Supabase Auth** (HU-01): login con validación de campos, errores traducidos al español (`src/features/auth/errores-auth.ts`), botón deshabilitado mientras carga, y contexto global `ProveedorAuth`/`useAuth` (`src/features/auth/use-auth.tsx`) que restaura la sesión al abrir la app, escucha `onAuthStateChange` y carga el perfil (nombre y rol) desde la tabla `perfiles`.
+- **Guard de navegación declarativo**: `Stack.Protected` en `src/app/_layout.tsx` redirige solo según haya sesión o no (se eliminó `src/app/index.tsx`); el splash se mantiene visible mientras se restaura la sesión. `Tabs.Protected` oculta la pestaña Reportes a quien no es admin (HU-02).
+- **Sesión cifrada en el dispositivo**: `AlmacenSesionSegura` (`src/lib/almacen-sesion.ts`), patrón LargeSecureStore (ver decisiones, sección 6), con auto-refresh de tokens ligado al `AppState` en `src/lib/supabase.ts`.
+- En **Inicio**: saludo con el nombre del perfil y botón "Cerrar sesión".
+- Suite de **21 tests en 4 suites** (ver sección 5), con `@testing-library/react-native` v14.
+- Navegación completa (Expo Router), tema de marca claro/oscuro, `BigButton` con TDD, esquema SQL completo (7 tablas, RLS) y hooks de dominio preparados en `src/features/` (Reportes y Buscador aún sin datos reales).
 
-**Lo que NO existe todavía (ver roadmap `docs/01-roadmap.md`):** autenticación real (S2), captura/subida de fotos (S3), movimientos y realtime (S4), bitácora y PDF (S5), reportes y búsqueda reales (S6).
+**Lo que NO existe todavía (ver roadmap `docs/01-roadmap.md`):** captura/subida de fotos y alta de montacargas (S3), movimientos y realtime (S4), bitácora y PDF (S5), reportes y búsqueda reales (S6). Tampoco hay registro de usuarios ni recuperación de contraseña dentro de la app: los usuarios se crean y restablecen desde el panel de Supabase.
 
 ---
 
@@ -37,7 +37,7 @@ Versiones exactas tomadas de `app/package.json` (rangos npm tal cual):
 | Backend (BaaS) | `@supabase/supabase-js` | `^2.108.1` |
 | Estado de servidor | `@tanstack/react-query` | `^5.101.0` |
 | Estado de UI | `zustand` | `^5.0.14` |
-| Sesión segura | `expo-secure-store` | `~56.0.4` |
+| Sesión segura | `expo-secure-store` `~56.0.4` + `@react-native-async-storage/async-storage` `2.2.0` + `aes-js` `^3.1.2` + `react-native-get-random-values` `^2.0.0` | — |
 | Fotos | `expo-image-picker` `~56.0.16` / `expo-image-manipulator` `~56.0.17` / `expo-image` `~56.0.10` | — |
 | PDF | `expo-print` `~56.0.3` + `expo-sharing` `~56.0.16` | — |
 | Tests | `jest` `~29.7.0` / `jest-expo` `~56.0.4` / `@testing-library/react-native` `^14.0.0` | — |
@@ -71,24 +71,26 @@ Proyecto lol/
     ├── AGENTS.md / CLAUDE.md  Reglas para agentes de IA
     ├── __mocks__/styleMock.js Mock de archivos CSS para Jest
     ├── __tests__/
-    │   └── big-button.test.tsx  Tests TDD de BigButton
+    │   ├── big-button.test.tsx      Tests TDD de BigButton
+    │   ├── login.test.tsx           Pantalla de login (validación, carga, errores)
+    │   ├── errores-auth.test.ts     Traducción de errores de Supabase Auth
+    │   └── almacen-sesion.test.ts   Cifrado/descifrado del almacén de sesión
     ├── assets/                Íconos e imágenes (aún plantilla Expo)
     ├── scripts/reset-project.js
     └── src/
         ├── app/               Rutas de Expo Router (1 archivo = 1 pantalla)
-        │   ├── _layout.tsx    Raíz: QueryClientProvider + ThemeProvider + Stack
-        │   ├── index.tsx      Redirect a /login (guard real en S2)
+        │   ├── _layout.tsx    Raíz: providers + Stack.Protected (guard por sesión) + splash
         │   ├── (auth)/
         │   │   ├── _layout.tsx
-        │   │   └── login.tsx  Login placeholder (sin validación)
+        │   │   └── login.tsx  Login real (validación, estado de carga, errores en español)
         │   └── (main)/
         │       ├── _layout.tsx        Stack: tabs + entrada + salida + detalle
         │       ├── entrada.tsx        Alta (4 pasos visibles, botón deshabilitado)
         │       ├── salida.tsx         Salida/venta (botón deshabilitado)
         │       ├── montacargas/[id].tsx  Ficha (placeholder, lee el id de la ruta)
         │       └── (tabs)/
-        │           ├── _layout.tsx    Tabs: Inicio/Buscador/Bitácora/Reportes
-        │           ├── index.tsx      Inicio (3 BigButton + tarjeta)
+        │           ├── _layout.tsx    Tabs + Tabs.Protected (Reportes solo admin)
+        │           ├── index.tsx      Inicio (saludo, 3 BigButton, cerrar sesión)
         │           ├── buscador.tsx   Input de serie (búsqueda real en S6)
         │           ├── bitacora.tsx   Placeholder (S5)
         │           └── reportes.tsx   4 tarjetas con datos demo en 0 (S6)
@@ -98,10 +100,15 @@ Proyecto lol/
         │   └── ui/collapsible.tsx
         ├── constants/theme.ts Tokens: Colors (light/dark), Fonts, Spacing
         ├── features/          Hooks de dominio por feature (React Query)
+        │   ├── auth/
+        │   │   ├── use-auth.tsx        ProveedorAuth + useAuth (sesión, perfil, rol, login/logout)
+        │   │   └── errores-auth.ts     traducirErrorAuth: errores de Auth → español
         │   ├── montacargas/use-montacargas.ts  useResumenInventario, useBuscarMontacargas
         │   └── movimientos/use-movimientos.ts  useMovimientosDeMontacargas
         ├── hooks/             use-color-scheme(.web).ts, use-theme.ts
-        ├── lib/supabase.ts    Cliente Supabase único (SecureStore como storage)
+        ├── lib/
+        │   ├── supabase.ts        Cliente Supabase único + auto-refresh ligado a AppState
+        │   └── almacen-sesion.ts  AlmacenSesionSegura (LargeSecureStore: AES + SecureStore + AsyncStorage)
         ├── types/database.ts  Tipos TS espejo de supabase/schema.sql
         └── global.css         Variables CSS para web
 ```
@@ -143,8 +150,13 @@ npm run typecheck   # tsc --noEmit (TypeScript strict)
 npm run lint        # expo lint
 ```
 
-- Suite actual: `__tests__/big-button.test.tsx` (6 tests: render, onPress, disabled + accessibilityState, minHeight 64, variantes con colores distintos, accessibilityRole).
+- Suite actual: **21 tests en 4 suites**:
+  - `big-button.test.tsx` — 6 tests del componente (migrado a la API asíncrona de RTL v14).
+  - `login.test.tsx` — pantalla de login: render, validación de campos vacíos, llamada a `iniciarSesion`, mensajes de error, botón deshabilitado mientras carga (con `useAuth` mockeado).
+  - `errores-auth.test.ts` — `traducirErrorAuth` (función pura, sin mocks).
+  - `almacen-sesion.test.ts` — `AlmacenSesionSegura`: cifra/descifra ida y vuelta, clave en SecureStore, blob en AsyncStorage, removeItem limpia ambos.
 - `jest.config.js` mapea archivos CSS a `__mocks__/styleMock.js` (necesario porque `theme.ts` importa `global.css`).
+- **`@testing-library/react-native` v14:** `render()` y `fireEvent()` devuelven `Promise` (siempre `await`) y las consultas viven en el objeto global `screen` — patrón obligatorio en tests nuevos (ver sección 6).
 - Metodología: **TDD** — los tests se escriben antes que la implementación en cada feature nueva.
 
 ---
@@ -160,6 +172,9 @@ npm run lint        # expo lint
 | **Stock derivado por COUNT** | No existe columna "cantidad": el stock es `COUNT(*)` de `montacargas` con `estado = 'en_stock'` (función `fn_stock_actual`). Única fuente de verdad: un contador duplicado jamás se desincroniza. |
 | **Trigger de movimientos + protección de columnas** | `trg_aplicar_movimiento` (AFTER INSERT en `movimientos`) cambia el estado del equipo, valida dobles salidas/entradas con `FOR UPDATE`, y genera la alerta de stock bajo sin duplicados (índice único parcial `uq_alerta_pendiente`). `trg_proteger_montacargas` bloquea updates directos a `estado`, `creado_por` y `creado_en` salvo que el cambio venga del propio trigger (bandera transaccional `montastock.cambio_autorizado`) o lo haga un admin. La app nunca cambia el estado a mano: solo inserta movimientos. |
 | **RLS por roles en todas las tablas** | El rol (`admin`/`mecanico`) vive en `perfiles`; `fn_es_admin()` (SECURITY DEFINER) evita recursión de RLS. `movimientos` no tiene políticas de UPDATE/DELETE para nadie: historial inmutable (auditoría). Las funciones RPC se revocan a `anon` para que la anon key no exponga datos sin autenticación. |
+| **LargeSecureStore para la sesión** (`src/lib/almacen-sesion.ts`) | `expo-secure-store` solo garantiza 2048 bytes en Android y el JSON de sesión de Supabase los supera. Patrón oficial de Supabase: clave AES-256 aleatoria (32 bytes, siempre cabe) en Keychain/Keystore vía SecureStore + blob cifrado (AES-CTR, tamaño ilimitado) en AsyncStorage. Interfaz compatible con el `storage` de supabase-js; en web se usa el storage por defecto del navegador. |
+| **`Stack.Protected` / `Tabs.Protected` como guard de navegación** | Guard declarativo de Expo Router: al cambiar el guard, el router redirige solo y borra del historial las rutas que dejaron de existir (ni la barra ni deep-links las alcanzan). Sustituyó al redirect manual de `index.tsx`. **Es solo UX**: la protección real de los datos es RLS en el servidor — ocultar la pestaña Reportes no impide nada por sí mismo, las políticas de la base sí. |
+| **`@testing-library/react-native` v14** | Breaking change de la v14: `render()` y `fireEvent()` son **asíncronos** (devuelven `Promise`) y las consultas se hacen sobre el objeto global `screen`, no sobre el resultado de `render`. Patrón obligatorio para todo test nuevo: `await render(...)`, `await fireEvent.press(...)`, `screen.getByText(...)`. |
 
 ---
 
@@ -190,11 +205,21 @@ Además: vista `vista_resumen_inventario` (conteos por estado + valor total, con
 - **Rutas:** Expo Router con grupos — `(auth)` para login, `(main)` para la app, `(tabs)` para las pestañas; rutas dinámicas tipo `montacargas/[id].tsx`. `typedRoutes` activo: los `href` se verifican en compilación.
 - **Tests en `app/__tests__/` con TDD:** primero el test que describe el comportamiento, luego la implementación mínima que lo pasa. Nombres de tests y comentarios en español.
 - **Idioma:** UI, comentarios, commits y documentación en español.
-- **Seguridad:** solo variables `EXPO_PUBLIC_` en el cliente; sesión en `expo-secure-store` (pendiente S2: la sesión puede superar los 2048 bytes garantizados por SecureStore en Android — migrar al patrón clave AES en SecureStore + blob cifrado, ver comentario en `src/lib/supabase.ts`).
+- **Seguridad:** solo variables `EXPO_PUBLIC_` en el cliente; la sesión se guarda cifrada con el patrón LargeSecureStore (`src/lib/almacen-sesion.ts`, ver sección 6). Los guards de navegación son UX: la autorización real es RLS.
 
 ---
 
 ## 9. Historial de cambios
+
+### Sesión 2 (2026-06-12) — autenticación y roles
+
+- **Login real contra Supabase Auth** (`(auth)/login.tsx`): validación de campos vacíos, errores en español vía `traducirErrorAuth` (`src/features/auth/errores-auth.ts`), botón deshabilitado durante la petición.
+- **Contexto de autenticación** `ProveedorAuth`/`useAuth` (`src/features/auth/use-auth.tsx`): restaura la sesión guardada, escucha `onAuthStateChange`, carga el perfil desde `perfiles` y expone `esAdmin`, `iniciarSesion` y `cerrarSesion`.
+- **Guard de navegación**: `Stack.Protected` en `_layout.tsx` raíz (redirección automática login↔app; splash visible mientras se restaura la sesión; se eliminó `src/app/index.tsx`) y `Tabs.Protected` en `(tabs)/_layout.tsx` (pestaña Reportes solo para admin, HU-02).
+- **Sesión cifrada**: `AlmacenSesionSegura` (`src/lib/almacen-sesion.ts`), patrón LargeSecureStore; `supabase.ts` la usa como `storage` y liga el auto-refresh de tokens al `AppState`. Nuevas dependencias: `aes-js`, `@react-native-async-storage/async-storage`, `react-native-get-random-values`.
+- **Inicio**: saludo con el nombre del perfil y botón "Cerrar sesión".
+- **Tests: 21 verdes en 4 suites** (login, errores de auth, almacén cifrado, BigButton); migración a `@testing-library/react-native` v14 (`render`/`fireEvent` asíncronos, consultas en `screen`).
+- Manuales de usuario y técnico actualizados al cierre de la sesión.
 
 ### Sesión 1 (2026-06-10) — fundación del proyecto
 

@@ -21,7 +21,7 @@
 
 ## ⚠️ Pendientes que quedaron EN VUELO al cierre (revisar al inicio de S3)
 
-1. **Auditoría de seguridad de la fase**: el `revisor-seguridad` no alcanzó a reportar. AL INICIO DE LA SESIÓN 3, relanzar la auditoría sobre: almacen-sesion.ts, supabase.ts, use-auth.tsx, login.tsx, guards y mensajes de error (enumeración de usuarios), y el punto (f): verificar que un usuario NO pueda cambiar su propio rol vía API (políticas UPDATE de perfiles en schema.sql).
+1. **Auditoría de seguridad: ENTREGADA tras el cierre y guardada en [docs/seguridad/auditoria-sesion-2.md](../seguridad/auditoria-sesion-2.md)** — 0 críticos, 1 ALTO (mecánico puede editar `valor`/`numero_serie` vía API), 2 medios, 3 bajos. AL INICIO DE LA SESIÓN 3: aplicar las 6 correcciones del documento (no hace falta re-auditar). Punto positivo confirmado: la escalada de rol es imposible.
 2. **manual-tecnico.md**: el documentador actualizó manual-usuario.md pero posiblemente no terminó el técnico — verificar y completar (decisiones: LargeSecureStore, Protected routes, testing-library v14 async).
 
 ## Te toca a ti (para probar el login YA)
