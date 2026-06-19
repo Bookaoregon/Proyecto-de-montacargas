@@ -4,11 +4,11 @@
  */
 export function traducirErrorAuth(mensaje: string): string {
   const m = mensaje.toLowerCase();
-  if (m.includes('invalid login credentials')) {
+  // "email not confirmed" se trata IGUAL que credenciales inválidas a propósito:
+  // un mensaje distinto delataría que esa cuenta sí existe (enumeración). En esta
+  // app interna el administrador confirma las cuentas desde el panel de Supabase.
+  if (m.includes('invalid login credentials') || m.includes('email not confirmed')) {
     return 'Correo o contraseña incorrectos.';
-  }
-  if (m.includes('email not confirmed')) {
-    return 'Tu correo aún no está confirmado. Avisa al administrador.';
   }
   if (
     m.includes('network') ||

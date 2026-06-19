@@ -24,7 +24,10 @@ export class AlmacenSesionSegura {
     const claveBytes = new Uint8Array(32);
     crypto.getRandomValues(claveBytes);
 
-    // Cifrar con AES-256 en modo CTR
+    // Cifrar con AES-256 en modo CTR.
+    // ⚠️ El contador inicial fijo (Counter(1)) es seguro SOLO porque cada setItem
+    // genera una clave AES nueva: el par (clave, contador) nunca se reutiliza.
+    // PROHIBIDO refactorizar a una clave reutilizada — rompería la confidencialidad.
     const cifrador = new aes.ModeOfOperation.ctr(claveBytes, new aes.Counter(1));
     const bytesValor = aes.utils.utf8.toBytes(value);
     const bytesCifrados = cifrador.encrypt(bytesValor);
@@ -50,13 +53,18 @@ export class AlmacenSesionSegura {
       return null;
     }
 
-    // Descifrando
-    const claveBytes = aes.utils.hex.toBytes(hexClave);
-    const bytesCifrados = aes.utils.hex.toBytes(hexCifrado);
-    const descifrador = new aes.ModeOfOperation.ctr(claveBytes, new aes.Counter(1));
-    const bytesDescifrados = descifrador.decrypt(bytesCifrados);
-
-    return aes.utils.utf8.fromBytes(bytesDescifrados);
+    try {
+      const claveBytes = aes.utils.hex.toBytes(hexClave);
+      const bytesCifrados = aes.utils.hex.toBytes(hexCifrado);
+      const descifrador = new aes.ModeOfOperation.ctr(claveBytes, new aes.Counter(1));
+      const bytesDescifrados = descifrador.decrypt(bytesCifrados);
+      return aes.utils.utf8.fromBytes(bytesDescifrados);
+    } catch {
+      // Clave y blob desalineados (p. ej. una escritura interrumpida): el descifrado
+      // no es recuperable. Tratarlo como "sin sesión" en vez de propagar el error y
+      // tumbar el arranque de la app.
+      return null;
+    }
   }
 
   /**
@@ -69,7 +77,20 @@ export class AlmacenSesionSegura {
     if (!hexCifrado) {
       return null;
     }
-    return this._descifrar(key, hexCifrado);
+    const descifrado = await this._descifrar(key, hexCifrado);
+    if (descifrado === null) {
+      return null;
+    }
+    // Este almacén solo guarda el JSON de sesión de supabase-js. Si lo descifrado
+    // no parsea como JSON, el blob está corrupto: devolver null (sesión perdida,
+    // el usuario vuelve a iniciar sesión) antes de entregárselo a supabase-js, que
+    // sí lanzaría al intentar parsearlo.
+    try {
+      JSON.parse(descifrado);
+    } catch {
+      return null;
+    }
+    return descifrado;
   }
 
   /**

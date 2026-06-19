@@ -11,9 +11,12 @@ describe('traducirErrorAuth', () => {
     expect(resultado).toBe('Sin conexión. Revisa tu internet e intenta de nuevo.');
   });
 
-  it('traduce "Email not confirmed" a español', () => {
+  // Anti-enumeración (auditoría S2, hallazgo BAJO #5): un mensaje propio para
+  // "Email not confirmed" revelaría que esa cuenta SÍ existe. Debe ser
+  // indistinguible del mensaje de credenciales inválidas.
+  it('no revela cuentas: "Email not confirmed" da el mismo mensaje que credenciales inválidas', () => {
     const resultado = traducirErrorAuth('Email not confirmed');
-    expect(resultado).toBe('Tu correo aún no está confirmado. Avisa al administrador.');
+    expect(resultado).toBe('Correo o contraseña incorrectos.');
   });
 
   it('traduce un error desconocido con mensaje genérico', () => {

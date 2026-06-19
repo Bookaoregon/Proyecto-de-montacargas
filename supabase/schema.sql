@@ -208,26 +208,44 @@ create trigger trg_aplicar_movimiento
 create unique index uq_alerta_pendiente on public.alertas (tipo) where atendida = false;
 
 -- Protege las columnas sensibles de montacargas contra updates directos por la
--- API REST: el estado SOLO cambia vía movimientos (auditoría) y la autoría no
--- se reescribe. El admin sí puede corregir manualmente.
+-- API REST: el estado SOLO cambia vía movimientos (auditoría), la autoría no se
+-- reescribe, y el valor (dato financiero) y el número de serie (identidad) solo
+-- los cambia un administrador. El mecánico edita el resto (marca, modelo,
+-- diagnóstico). El admin sí puede corregir todo manualmente.
 create or replace function public.fn_proteger_montacargas()
 returns trigger
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
-  if coalesce(current_setting('montastock.cambio_autorizado', true), '') = 'on' then
-    return new; -- cambio hecho por el trigger de movimientos
-  end if;
+  -- Un admin puede corregir cualquier columna manualmente.
   if public.fn_es_admin() then
     return new;
   end if;
-  if new.estado is distinct from old.estado then
-    raise exception 'El estado solo cambia registrando una entrada o salida en movimientos.';
+
+  -- Columnas que NADIE más puede tocar, ni siquiera el trigger de movimientos
+  -- (que solo cambia `estado`). Se validan ANTES del early-return del GUC para que
+  -- ese atajo no pueda usarse jamás como puerta trasera a estas columnas — defensa
+  -- en profundidad sobre el hallazgo ALTO de la auditoría S2:
+  --   valor (dato financiero), numero_serie (identidad), creado_por/creado_en (autoría).
+  if new.valor is distinct from old.valor
+     or new.numero_serie is distinct from old.numero_serie then
+    raise exception 'Solo un administrador puede cambiar el valor o el número de serie.';
   end if;
   if new.creado_por is distinct from old.creado_por
      or new.creado_en is distinct from old.creado_en then
     raise exception 'No se puede modificar la autoría del registro.';
   end if;
+
+  -- `estado` SÍ lo cambia el trigger de movimientos (con el GUC encendido): por eso
+  -- su validación va DESPUÉS del early-return. Un cambio directo de estado por la
+  -- API REST (sin pasar por movimientos) se rechaza.
+  if coalesce(current_setting('montastock.cambio_autorizado', true), '') = 'on' then
+    return new; -- cambio de estado hecho por el trigger de movimientos
+  end if;
+  if new.estado is distinct from old.estado then
+    raise exception 'El estado solo cambia registrando una entrada o salida en movimientos.';
+  end if;
+
   return new;
 end;
 $$;

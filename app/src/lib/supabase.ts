@@ -13,6 +13,12 @@ const supabaseAnonKey =
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? 'clave-sin-configurar';
 
 if (!process.env.EXPO_PUBLIC_SUPABASE_URL || !process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY) {
+  // Fuera de desarrollo, abortar: con los valores de respaldo la app mandaría el
+  // correo y la contraseña del login al dominio placeholder. Es preferible que una
+  // build mal configurada falle al arrancar a que filtre credenciales en silencio.
+  if (!__DEV__) {
+    throw new Error('Supabase sin configurar: falta app/.env. Build inválida.');
+  }
   console.warn(
     'Supabase sin configurar: crea el archivo app/.env a partir de app/.env.example.'
   );
@@ -28,7 +34,10 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     // En web, supabase-js usa su almacenamiento por defecto del navegador.
     storage: esWeb ? undefined : new AlmacenSesionSegura(),
     autoRefreshToken: true,
-    persistSession: true,
+    // En web NO se persiste la sesión: supabase-js la guardaría en localStorage en
+    // texto plano, accesible a cualquier XSS. La web es solo herramienta de
+    // desarrollo; en el teléfono la sesión sí persiste, cifrada (AlmacenSesionSegura).
+    persistSession: !esWeb,
     detectSessionInUrl: false,
     // Evita condiciones de carrera al refrescar tokens fuera del navegador.
     lock: processLock,

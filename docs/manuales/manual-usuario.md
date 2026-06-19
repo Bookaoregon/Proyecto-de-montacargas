@@ -1,8 +1,9 @@
 # Manual de Usuario — MontaStock
 
-> **Versión:** 1.1 (Sesión 2) · **Fecha:** 12 de junio de 2026
+> **Versión:** 1.2 (Sesión 3 — seguridad) · **Fecha:** 19 de junio de 2026
 > **Para:** mecánicos y administrador de la empresa.
 > Este manual crece con la app: lo que todavía no existe está marcado como **🔜 Disponible en la Sesión N**.
+> Esta versión recoge el endurecimiento de seguridad aplicado al inicio de la Sesión 3. Las funciones de alta de montacargas con fotos siguen llegando dentro de la Sesión 3.
 
 ---
 
@@ -48,7 +49,6 @@ Tu usuario lo crea el **administrador** (ver sección 2.3); tú solo necesitas e
 |---|---|
 | "Escribe tu correo y contraseña." | Dejaste uno de los dos campos vacío. |
 | "Correo o contraseña incorrectos." | Revisa que estén bien escritos; si sigues sin poder entrar, avisa al administrador. |
-| "Tu correo aún no está confirmado. Avisa al administrador." | Al crear tu usuario faltó marcar la confirmación; el administrador lo arregla desde el panel. |
 | "Sin conexión. Revisa tu internet e intenta de nuevo." | No hay señal o Wi-Fi. Muévete a una zona con señal y vuelve a intentar. |
 | "No se pudo iniciar sesión. Intenta de nuevo." | Falla pasajera; espera unos segundos y reintenta. |
 
@@ -60,7 +60,7 @@ Por ahora los usuarios no se registran desde la app: los crea el administrador e
 
 1. Entra al panel del proyecto en Supabase → **Authentication** → **Users** → **Add user**.
 2. Escribe el **correo** y una **contraseña** para la persona.
-3. Marca la casilla **"Auto Confirm User"** (si no, esa persona verá el error de "correo no confirmado").
+3. Marca la casilla **"Auto Confirm User"** (si no la marcas, esa persona no podrá entrar y, por seguridad, solo verá "Correo o contraseña incorrectos." — la app no revela si una cuenta existe pero está sin confirmar).
 4. Entrega el correo y la contraseña a la persona; con eso ya puede entrar a la app como **mecánico** (el rol que se asigna solo).
 5. Para nombrar al **administrador**, ejecuta una sola vez la instrucción SQL que viene comentada al final del archivo `supabase/schema.sql` (en el panel: **SQL Editor**), poniendo el identificador (uuid) de ese usuario:
    `update public.perfiles set rol = 'admin' where id = '<uuid-del-usuario>';`

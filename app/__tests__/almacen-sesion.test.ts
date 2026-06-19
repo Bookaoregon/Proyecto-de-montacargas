@@ -126,4 +126,31 @@ describe('AlmacenSesionSegura', () => {
     expect(segundaClave).toBeDefined();
     expect(primeraClave).not.toEqual(segundaClave);
   });
+
+  // Auditoría S2, hallazgo BAJO #4: ante una escritura interrumpida la clave de
+  // SecureStore y el blob de AsyncStorage pueden quedar desalineados. getItem debe
+  // tratar eso como "no hay sesión" (null) en vez de lanzar y tumbar el arranque.
+  test('getItem devuelve null (no lanza) si la clave y el blob quedan desalineados', async () => {
+    const almacen = new AlmacenSesionSegura();
+    await almacen.setItem('sb-session', JSON.stringify({ a: 1 }));
+
+    // Sustituye la clave por una de tamaño inválido para AES: fuerza un fallo de
+    // descifrado que el almacén debe absorber.
+    mockSecureStoreData.set('sb-session', 'abcd'); // 2 bytes: tamaño de clave AES inválido
+
+    const resultado = await almacen.getItem('sb-session');
+
+    expect(resultado).toBeNull();
+  });
+
+  test('getItem devuelve null si el descifrado no produce un JSON válido', async () => {
+    const almacen = new AlmacenSesionSegura();
+    // Texto plano que NO es JSON; al descifrarlo correctamente, getItem debe
+    // detectar que no es una sesión válida y devolver null (corrupción silenciosa).
+    await almacen.setItem('sb-session', 'esto-no-es-json');
+
+    const resultado = await almacen.getItem('sb-session');
+
+    expect(resultado).toBeNull();
+  });
 });

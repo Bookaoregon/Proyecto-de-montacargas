@@ -1,6 +1,6 @@
 # Manual Técnico — MontaStock
 
-> **Versión:** 1.1 (cierre de la Sesión 2) · **Fecha:** 2026-06-12
+> **Versión:** 1.2 (endurecimiento de seguridad S3) · **Fecha:** 2026-06-19
 > **Audiencia:** desarrolladores que se incorporen al proyecto.
 > Documento vivo: se actualiza al cierre de cada sesión. Ver [Historial de cambios](#9-historial-de-cambios).
 
@@ -16,7 +16,7 @@ MontaStock es una app móvil (Expo + React Native + TypeScript) de inventario de
 - **Guard de navegación declarativo**: `Stack.Protected` en `src/app/_layout.tsx` redirige solo según haya sesión o no (se eliminó `src/app/index.tsx`); el splash se mantiene visible mientras se restaura la sesión. `Tabs.Protected` oculta la pestaña Reportes a quien no es admin (HU-02).
 - **Sesión cifrada en el dispositivo**: `AlmacenSesionSegura` (`src/lib/almacen-sesion.ts`), patrón LargeSecureStore (ver decisiones, sección 6), con auto-refresh de tokens ligado al `AppState` en `src/lib/supabase.ts`.
 - En **Inicio**: saludo con el nombre del perfil y botón "Cerrar sesión".
-- Suite de **21 tests en 4 suites** (ver sección 5), con `@testing-library/react-native` v14.
+- Suite de **23 tests en 4 suites** (ver sección 5), con `@testing-library/react-native` v14.
 - Navegación completa (Expo Router), tema de marca claro/oscuro, `BigButton` con TDD, esquema SQL completo (7 tablas, RLS) y hooks de dominio preparados en `src/features/` (Reportes y Buscador aún sin datos reales).
 
 **Lo que NO existe todavía (ver roadmap `docs/01-roadmap.md`):** captura/subida de fotos y alta de montacargas (S3), movimientos y realtime (S4), bitácora y PDF (S5), reportes y búsqueda reales (S6). Tampoco hay registro de usuarios ni recuperación de contraseña dentro de la app: los usuarios se crean y restablecen desde el panel de Supabase.
@@ -61,7 +61,9 @@ Proyecto lol/
 │       ├── manual-usuario.md
 │       └── manual-tecnico.md  (este documento)
 ├── supabase/
-│   └── schema.sql             Esquema completo: tablas, índices, triggers, RLS, vista
+│   ├── schema.sql             Esquema completo: tablas, índices, triggers, RLS, vista
+│   └── migraciones/           Migraciones idempotentes para proyectos ya desplegados
+│       └── s3-01-proteger-valor-y-serie.sql  Blinda valor y numero_serie ante no-admin (S3)
 └── app/                       Proyecto Expo
     ├── app.json               Config Expo (userInterfaceStyle: automatic, plugins)
     ├── package.json           Dependencias y scripts
@@ -127,8 +129,8 @@ Proyecto lol/
    EXPO_PUBLIC_SUPABASE_URL=https://TU-PROYECTO.supabase.co
    EXPO_PUBLIC_SUPABASE_ANON_KEY=TU-ANON-KEY
    ```
-   La anon key es pública por diseño (la seguridad real la dan las políticas RLS). **Nunca** poner la `service_role` key en el cliente. `.env` está fuera de git. Si falta el `.env`, la app arranca igual y solo emite un `console.warn` (suficiente para la Sesión 1, donde no hay llamadas reales).
-3. **Desplegar el esquema en Supabase:** copiar el contenido completo de `supabase/schema.sql` en el Dashboard de Supabase → **SQL Editor** → New query → **Run**. Está pensado para ejecutarse **una sola vez** en un proyecto nuevo (no es idempotente).
+   La anon key es pública por diseño (la seguridad real la dan las políticas RLS). **Nunca** poner la `service_role` key en el cliente. `.env` está fuera de git. Si falta el `.env`: en **desarrollo** la app arranca igual y solo emite un `console.warn`, pero en una build que **NO es de desarrollo** ahora lanza un error y aborta el arranque (para no filtrar credenciales al dominio placeholder).
+3. **Desplegar el esquema en Supabase:** copiar el contenido completo de `supabase/schema.sql` en el Dashboard de Supabase → **SQL Editor** → New query → **Run**. Está pensado para ejecutarse **una sola vez** en un proyecto nuevo (no es idempotente). Para proyectos Supabase **ya desplegados**, los cambios de esquema posteriores se aplican con las **migraciones idempotentes** de `supabase/migraciones/` (no re-corriendo `schema.sql` entero); p. ej. `s3-01-proteger-valor-y-serie.sql` actualiza la protección de columnas sin tocar el resto del esquema.
 4. **Arrancar la app:**
    ```powershell
    npx expo start
@@ -150,11 +152,11 @@ npm run typecheck   # tsc --noEmit (TypeScript strict)
 npm run lint        # expo lint
 ```
 
-- Suite actual: **21 tests en 4 suites**:
+- Suite actual: **23 tests en 4 suites**:
   - `big-button.test.tsx` — 6 tests del componente (migrado a la API asíncrona de RTL v14).
   - `login.test.tsx` — pantalla de login: render, validación de campos vacíos, llamada a `iniciarSesion`, mensajes de error, botón deshabilitado mientras carga (con `useAuth` mockeado).
-  - `errores-auth.test.ts` — `traducirErrorAuth` (función pura, sin mocks).
-  - `almacen-sesion.test.ts` — `AlmacenSesionSegura`: cifra/descifra ida y vuelta, clave en SecureStore, blob en AsyncStorage, removeItem limpia ambos.
+  - `errores-auth.test.ts` — `traducirErrorAuth` (función pura, sin mocks); incluye el caso **anti-enumeración**: "email not confirmed" devuelve el mismo mensaje que credenciales inválidas para no revelar si una cuenta existe.
+  - `almacen-sesion.test.ts` — `AlmacenSesionSegura`: cifra/descifra ida y vuelta, clave en SecureStore, blob en AsyncStorage, removeItem limpia ambos, y además **tolerancia a corrupción/desalineación** (`getItem` → `null`) y **validación de que lo descifrado sea JSON** (si no, `getItem` → `null`).
 - `jest.config.js` mapea archivos CSS a `__mocks__/styleMock.js` (necesario porque `theme.ts` importa `global.css`).
 - **`@testing-library/react-native` v14:** `render()` y `fireEvent()` devuelven `Promise` (siempre `await`) y las consultas viven en el objeto global `screen` — patrón obligatorio en tests nuevos (ver sección 6).
 - Metodología: **TDD** — los tests se escriben antes que la implementación en cada feature nueva.
@@ -170,9 +172,9 @@ npm run lint        # expo lint
 | **Monolito modular del cliente** | Microservicios serían sobre-ingeniería a esta escala; el código se organiza por feature en `src/features/` y escala si hace falta. |
 | **TanStack React Query** | Caché con `staleTime`, deduplicación, invalidación al mutar y optimistic updates: clave para el NFR de respuesta < 2 s con la red del taller. Zustand queda para el poco estado de UI. |
 | **Stock derivado por COUNT** | No existe columna "cantidad": el stock es `COUNT(*)` de `montacargas` con `estado = 'en_stock'` (función `fn_stock_actual`). Única fuente de verdad: un contador duplicado jamás se desincroniza. |
-| **Trigger de movimientos + protección de columnas** | `trg_aplicar_movimiento` (AFTER INSERT en `movimientos`) cambia el estado del equipo, valida dobles salidas/entradas con `FOR UPDATE`, y genera la alerta de stock bajo sin duplicados (índice único parcial `uq_alerta_pendiente`). `trg_proteger_montacargas` bloquea updates directos a `estado`, `creado_por` y `creado_en` salvo que el cambio venga del propio trigger (bandera transaccional `montastock.cambio_autorizado`) o lo haga un admin. La app nunca cambia el estado a mano: solo inserta movimientos. |
+| **Trigger de movimientos + protección de columnas** | `trg_aplicar_movimiento` (AFTER INSERT en `movimientos`) cambia el estado del equipo, valida dobles salidas/entradas con `FOR UPDATE`, y genera la alerta de stock bajo sin duplicados (índice único parcial `uq_alerta_pendiente`). `trg_proteger_montacargas` bloquea updates directos a `estado`, `creado_por` y `creado_en` salvo que el cambio venga del propio trigger (bandera transaccional `montastock.cambio_autorizado`) o lo haga un admin. **Desde S3**, `fn_proteger_montacargas` también impide a un **no-admin** cambiar `valor` (dato financiero) y `numero_serie` (identidad del equipo). Los checks de columnas sensibles se evalúan **antes** del atajo del GUC (`montastock.cambio_autorizado`), como **defensa en profundidad**. La app nunca cambia el estado a mano: solo inserta movimientos. |
 | **RLS por roles en todas las tablas** | El rol (`admin`/`mecanico`) vive en `perfiles`; `fn_es_admin()` (SECURITY DEFINER) evita recursión de RLS. `movimientos` no tiene políticas de UPDATE/DELETE para nadie: historial inmutable (auditoría). Las funciones RPC se revocan a `anon` para que la anon key no exponga datos sin autenticación. |
-| **LargeSecureStore para la sesión** (`src/lib/almacen-sesion.ts`) | `expo-secure-store` solo garantiza 2048 bytes en Android y el JSON de sesión de Supabase los supera. Patrón oficial de Supabase: clave AES-256 aleatoria (32 bytes, siempre cabe) en Keychain/Keystore vía SecureStore + blob cifrado (AES-CTR, tamaño ilimitado) en AsyncStorage. Interfaz compatible con el `storage` de supabase-js; en web se usa el storage por defecto del navegador. |
+| **LargeSecureStore para la sesión** (`src/lib/almacen-sesion.ts`) | `expo-secure-store` solo garantiza 2048 bytes en Android y el JSON de sesión de Supabase los supera. Patrón oficial de Supabase: clave AES-256 aleatoria (32 bytes, siempre cabe) en Keychain/Keystore vía SecureStore + blob cifrado (AES-CTR, tamaño ilimitado) en AsyncStorage. Interfaz compatible con el `storage` de supabase-js; en web se usa el storage por defecto del navegador. **Desde S3**: `getItem` **tolera corrupción** — si la sesión guardada está corrupta, desalineada o lo descifrado no es JSON válido, devuelve `null` en vez de lanzar, y el usuario simplemente re-inicia sesión (la app ya no se cae al arrancar). Además, **en web NO se persiste la sesión** (`persistSession: false`) para no dejar tokens en `localStorage` en texto plano (expuestos a XSS); la web es solo herramienta de desarrollo, en el teléfono la sesión sigue persistiendo cifrada. |
 | **`Stack.Protected` / `Tabs.Protected` como guard de navegación** | Guard declarativo de Expo Router: al cambiar el guard, el router redirige solo y borra del historial las rutas que dejaron de existir (ni la barra ni deep-links las alcanzan). Sustituyó al redirect manual de `index.tsx`. **Es solo UX**: la protección real de los datos es RLS en el servidor — ocultar la pestaña Reportes no impide nada por sí mismo, las políticas de la base sí. |
 | **`@testing-library/react-native` v14** | Breaking change de la v14: `render()` y `fireEvent()` son **asíncronos** (devuelven `Promise`) y las consultas se hacen sobre el objeto global `screen`, no sobre el resultado de `render`. Patrón obligatorio para todo test nuevo: `await render(...)`, `await fireEvent.press(...)`, `screen.getByText(...)`. |
 
@@ -210,6 +212,19 @@ Además: vista `vista_resumen_inventario` (conteos por estado + valor total, con
 ---
 
 ## 9. Historial de cambios
+
+### Sesión 3 (2026-06-19) — endurecimiento de seguridad (auditoría S2)
+
+Antes de las funciones nuevas de S3 se aplicaron las 6 correcciones de la auditoría `docs/seguridad/auditoria-sesion-2.md` más un endurecimiento extra:
+
+- **(ALTO) Protección de columnas sensibles** (`supabase/schema.sql`, `fn_proteger_montacargas`): un no-admin tampoco puede cambiar `valor` (financiero) ni `numero_serie` (identidad), no solo `estado`/autoría. Se **reordenaron los checks** para que ese blindaje vaya **antes** del atajo interno del trigger de movimientos (bandera `montastock.cambio_autorizado`), como **defensa en profundidad**. Migración idempotente añadida en `supabase/migraciones/s3-01-proteger-valor-y-serie.sql` para aplicarlo a proyectos Supabase **ya desplegados** sin re-correr el esquema completo.
+- **(MEDIO) Variables de entorno obligatorias en build no-dev** (`src/lib/supabase.ts`): si faltan las variables, en desarrollo solo avisa (`console.warn`), pero en cualquier build que **no** es de desarrollo ahora **lanza un error y aborta** (evita mandar credenciales al dominio placeholder).
+- **(MEDIO) Sin sesión persistida en web** (`src/lib/supabase.ts`): `persistSession: !esWeb` — en web ya no se guardan tokens en `localStorage` en texto plano (expuestos a XSS); en el teléfono la sesión sigue persistiendo cifrada.
+- **(BAJO) Tolerancia a sesión corrupta** (`src/lib/almacen-sesion.ts`): `getItem` devuelve `null` (en vez de lanzar) si la sesión guardada está corrupta o desalineada, y valida que lo descifrado sea JSON. La app ya no se cae al arrancar con una sesión corrupta: el usuario re-inicia sesión.
+- **(BAJO) Anti-enumeración de cuentas** (`src/features/auth/errores-auth.ts`): "email not confirmed" devuelve el mismo mensaje que credenciales inválidas ("Correo o contraseña incorrectos.") para no revelar si una cuenta existe.
+- **(BAJO) `.env.example`** volvió al placeholder de URL.
+- **Tests: 23 verdes** (antes 21): +2 en el almacén de sesión (corrupción → `null`, JSON inválido → `null`) y 1 ajustado en errores-auth (anti-enumeración).
+- Manuales de usuario y técnico actualizados al inicio de la sesión.
 
 ### Sesión 2 (2026-06-12) — autenticación y roles
 
